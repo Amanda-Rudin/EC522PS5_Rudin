@@ -62,4 +62,43 @@ kept <- tibble(series = rownames(b), beta = b[, 1]) |>
 kept
 nrow(kept)
 #Lasso keeps 19 of the series. The 5 largest are USTPU, NDMANEMP, IPMAT, HOUSTW, and CUSR0000SAS. These are trade/transport/utilities employees (change in log), all employees: nondurable goods(change in log), IP:materials (change in log), housing starts west (log), and CPI: services (second diff of log). The signs make sense - when employees in trade/transpot/etc go up this month unemp goes down next month,the monthly growth in the # of people working in nondurable goods lowers the unemp rate next month, the amount of steel/etc made this month lowers the amount of unemp next month (this signals jobs and a strong economy if higher), houses being built this month also shows lower unemp next month because more people are being employed to build houses. The sign on inflation in services is counterintuitive (inflation and unemp usually move opposite to each other), ehich may reflect this being noise.. UNRATE is not among this list, which shows that the other predictors capture similar information.
+#2.4
+origins <- which(fm_u$date >= as.Date("1989-12-01"))
+own <- X[, "UNRATE"]           # this month's change in unemployment, for the AR(1)
+
+e_ar <- e_ridge <- e_lasso <- n_kept <- numeric(length(origins))
+for (j in seq_along(origins)) {
+  T <- origins[j]
+  tr <- 1:(T - 1)               # rows in this training sample
+  e_ar[j] <- y[T] - sum(coef(lm(y[tr] ~ own[tr])) * c(1, own[T]))
+  f_r <- glmnet(X[tr, ], y[tr], alpha = 0, lambda = grid)
+  f_l <- glmnet(X[tr, ], y[tr], alpha = 1, lambda = grid)
+  e_ridge[j] <- y[T] - predict(f_r, X[T, ], s = lam_ridge)
+  e_lasso[j] <- y[T] - predict(f_l, X[T, ], s = lam_lasso)
+  n_kept[j] <- sum(coef(f_l, s = lam_lasso)[-1] != 0)
+}
+
+unrate_results <- tibble(
+  Model = c("AR(1)", "Ridge", "Lasso"),
+  RMSE = sqrt(c(mean(e_ar^2), mean(e_ridge^2), mean(e_lasso^2))),
+  MAE = c(mean(abs(e_ar)), mean(abs(e_ridge)), mean(abs(e_lasso))))
+unrate_results
+#2.4 a
+#There are 360 forecasts in this horse race per model - 30 years, 12 months each. The Lasso forecasts best with the lower RMSE and MAE. It reduces the RMSE by 10.5% relative to the AR(1).
+#Need table for qmd
+unrate_results |> knitr::kable(digits = 3)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
