@@ -246,7 +246,8 @@ for (k in seq_along(refit_dates)) {
     boosting_templag = predict(m_xgb2, test[features2])))
 }
 elec_accuracy(elec_fc2)
-
+elec_accuracy(left_join(elec_fc, select(elec_fc2, -Actual), by = "Date"))
+#The best model overall now is the quadratic. THe new feature lowered the quadratic RMSE from 0.337 to 0.272, and it lowered the boosting RMSE from 0.318 to 0.300. This tells us that choosing a fancier model is not as important as building better features. Switching from quadratic to booting in 3.3 only reduced RMSE by 0.019, while adding lag of temp to the quadratic reduced RMSE by 0.065.
 
 
 
