@@ -341,5 +341,9 @@ rec_fc_3 |>
   summarise(TPR = mean(logit_unemp[y == 1] > 0.25),
             FPR = mean(logit_unemp[y == 0] > 0.25))
 #The true positive rate for this rule in 49.1% and the FPR id 5.82%. This means the manufacturer will correctly cut back production 49.1% of the time, and cut it back when it shouldnt be 5.82% of the time. If a missed recession costs more than a false alarm, this rule should be lowered (cut back at a lower threshold) as you are only capturing about half of the recessions, and according to our curve you can add true positives without adding a lot of false positives. 
-
+saveRDS(list(e_ar = e_ar, e_ridge = e_ridge, e_lasso = e_lasso, n_kept = n_kept), "results/unrate_tscv.rds")
+saveRDS(unrate_results, "results/unrate_results.rds")
+penalized <- bind_rows(penalized_race("UNRATE"), penalized_race("HOUST"))
+saveRDS(penalized, "results/penalized.rds")
+saveRDS(elec_fc2, "results/elec_fc2.rds")
 
