@@ -294,5 +294,52 @@ set.seed(422)
 rec_fc_12 <- rec_race(12)
 saveRDS(rec_fc_3, "results/rec_fc_3.rds")
 saveRDS(rec_fc_12, "results/rec_fc_12.rds")
+#4.3
+score <- function(fc) {
+  fc |>
+    pivot_longer(bench:forest, names_to = "Model", values_to = "p") |>
+    group_by(Model) |>
+    summarise(Brier = mean((y - p)^2),
+              AUC = as.numeric(auc(y, p, quiet = TRUE)))
+}
+score(rec_fc_3)
+score(rec_fc_12)
+
+#4.3a
+rec_fc_3 <- readRDS("results/rec_fc_3.rds")
+rec_fc_12 <- readRDS("results/rec_fc_12.rds")
+score(rec_fc_3) |> knitr::kable(digits = 3)
+score(rec_fc_12) |> knitr::kable(digits = 3)
+#At h=3 the best predictor is logit_unemp wins with a lowest brier and highest AUC. At h=12, logit_term wins with the lowest brier and highest AUC. Neither beats the benchmark at both horizons. The best predictor changes with the horizon because term spread and monetary policy takes a while to work (why term is best at h=12), while unemp moves right before a recession starts (why its best at h=3).
+
+#4.3b
+sum(rec_fc_3$y)
+sum(diff(rec_fc_3$y) == 1)
+#The random forest forecasts bettter than term but worse than unemp for h=3, and about the same as unemp and worse than term for h=12. The forest beats the model with the wrong predictor for that horizon but loses to the rigt predictor model. A flexible machine learning model might oevrfit here because with only 5 recessions in the data it is hard to establish true relationships and trends.
+#4.4a
+rec_fc_3 |>
+  ggplot(aes(target)) +
+  geom_area(aes(y = y), fill = "grey85") +
+  geom_line(aes(y = logit_unemp), color = "#D55E00") +
+  labs(title = "Probability of Recession in Three Months, Logit with Unemployment Change",
+       x = "Month being forecast", y = "Probability") +
+  theme_minimal()
+#The forecasts only really rise once a recession is already underway. This could affect a policymaker because they cannot proactively make policies and will have to wait till a recession is already beginning to remedy with policy. This is easy to see in 2008 where the peak forecast wasnt reached until the recession was almost over.
+#4.4b
+roc_3 <- roc(rec_fc_3$y, rec_fc_3$logit_unemp, quiet = TRUE)
+plot(roc_3, legacy.axes = TRUE)
+
+rec_fc_3 |>
+  mutate(bin = cut(logit_unemp, c(0, 0.1, 0.2, 0.4, 1))) |>
+  group_by(bin) |>
+  summarise(months = n(),
+            avg_forecast = mean(logit_unemp),
+            share_recession = mean(y))
+#The model is not well calibrated overrall. In 0,0.1 it overforecast at 6.92% when the actual was only 0.392%. In the 0.1,0.2 bin it forecast about right at 13.4% where the actual was 11.8%. FOr 0.2,0.4, it was too low at 27.8% when the actual was 44.7%. For 0.4,1 it over forecat again at 60.9% with the actual being 41.7%.
+#4.4c
+rec_fc_3 |>
+  summarise(TPR = mean(logit_unemp[y == 1] > 0.25),
+            FPR = mean(logit_unemp[y == 0] > 0.25))
+#The true positive rate for this rule in 49.1% and the FPR id 5.82%. This means the manufacturer will correctly cut back production 49.1% of the time, and cut it back when it shouldnt be 5.82% of the time. If a missed recession costs more than a false alarm, this rule should be lowered (cut back at a lower threshold) as you are only capturing about half of the recessions, and according to our curve you can add true positives without adding a lot of false positives. 
 
 
