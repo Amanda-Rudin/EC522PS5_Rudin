@@ -1,0 +1,39 @@
+library(fpp3)
+library(ranger)
+library(xgboost)
+# 1. Daily data with features
+elec <- vic_elec |>
+  index_by(Date = as_date(Time)) |>
+  summarise(Demand = sum(Demand) / 1e3, Temp = max(Temperature), Holiday = any(Holiday)) |>
+  mutate(Day = wday(Date, label = TRUE), Lag1 = lag(Demand, 1), Lag7 = lag(Demand, 7)) |> filter(!is.na(Lag7)) |>
+  as_tibble()
+features <- c("Day", "Holiday", "Temp", "Lag1", "Lag7")
+# GWh per day
+# daily max temperature
+# day of the week
+# demand yesterday
+# demand one week ago
+# 2. The test sample (every day of 2014), and a matrix to hold the forecasts
+test <- filter(elec, year(Date) == 2014)
+fc <- matrix(NA, nrow(test), 5,
+             dimnames = list(NULL, c("SRW", "Linear", "Temp2", "Forest", "Boost"))) 
+# 3. TS-CV: forecast each day of 2014, re-estimating the models every day
+for (j in 1:nrow(test)) {
+  train <- filter(elec, Date < test$Date[j]) # all days before day j
+  fit_lin <- lm(Demand ~ Day + Holiday + Temp + Lag1 + Lag7, train)
+  fit_quad <- lm(Demand ~ Day + Holiday + Temp + I(Temp^2) + Lag1 + Lag7, train)
+  fit_rf <- ranger(Demand ~ Day + Holiday + Temp + Lag1 + Lag7, train, seed = 422)
+  fit_xgb <- xgboost(x = train[features], y = train$Demand, nrounds = 600,
+                     max_depth = 2, learning_rate = 0.05, nthreads = 1, seed = 422)
+  fc[j, ] <- c(test$Lag7[j], # seasonal random walk
+               predict(fit_lin, test[j, ]),
+               predict(fit_quad, test[j, ]),
+               predict(fit_rf, test[j, ])$predictions,
+               predict(fit_xgb, test[j, features]))
+}
+# 4. RMSE and MAE of each model
+err <- test$Demand - fc
+rbind(RMSE = sqrt(colMeans(err^2)), MAE = colMeans(abs(err)))
+
+
+

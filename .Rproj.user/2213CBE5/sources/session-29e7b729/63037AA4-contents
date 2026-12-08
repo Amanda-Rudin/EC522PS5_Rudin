@@ -216,3 +216,41 @@ elec_accuracy <- function(fc) {
     arrange(RMSE)
 }
 elec_accuracy(elec_fc)
+
+#3.3a
+saveRDS(elec_fc, "results/elec_fc.rds")
+#The models rank (from best to worst) as boosting, quadratic, forest, linear, then srw. In class for total daily demand the rankings were Temp2, boost, forest, linear, srw. Only the top two changed with boosting now beating quadratic. This could potentially be because peak demand depends on the spikes on the hottest days, which may create an even more nonlinear relationship. It is important to note that the wins were never that large. With daily quadratic's RMSE was 7.905 and boosting was 8.070, whereas with peak quadratic's RMSE was 0.337 and boosting's was .318.
+#3.3b
+max(elec$Peak[year(elec$Date) <= 2013])
+elec_fc |> filter(Actual > max(elec$Peak[year(elec$Date) <= 2013]))
+#The days higher than 8.897406 (peak in 2012-2013) were 2014-01-14, 2014-01-15,2014-01-16,2014-01-17, and 2014-01-28. 
+#FOr these days, the forecasts of forest and boosting were much lower that the quadratic regression (for ex, on 01-14 forest was 7.67, boosting was 8.68, quadratic was 9.72). Quadratic over forecasted while trees under forecasted. The reasion that the trees couldnt forecast these spikes (and under forecasted) is because a tree's forecast is the average of the values in the leaves so the forecast cannot be above or below any of the preexisting values. This matters to a grid operater because they need to constantly balance the power grids and missing a peak could cause blackouts. Underforecasting can cause blackouts while overforescting only costs money.
+#add graph
+#3.4
+features2 <- c(features, "TempLag1")       # add yesterday's temperature
+
+elec_fc2 <- NULL
+for (k in seq_along(refit_dates)) {
+  start <- refit_dates[k]
+  end <- if (k < length(refit_dates)) refit_dates[k + 1] - 1 else max(elec$Date)
+  train <- filter(elec, Date < start)
+  test <- filter(elec, Date >= start, Date <= end)
+  m_quad2 <- lm(Peak ~ Day + Holiday + Temp + I(Temp^2) + TempLag1 + I(TempLag1^2) +
+                  Lag1 + Lag7, data = train)
+  m_xgb2 <- xgboost(x = train[features2], y = train$Peak, nrounds = best$rounds,
+                    max_depth = best$depth, learning_rate = best$eta,
+                    nthreads = 1, seed = 422)
+  elec_fc2 <- bind_rows(elec_fc2, tibble(
+    Date = test$Date, Actual = test$Peak,
+    quadratic_templag = predict(m_quad2, test),
+    boosting_templag = predict(m_xgb2, test[features2])))
+}
+elec_accuracy(elec_fc2)
+
+
+
+
+
+
+
+
